@@ -217,8 +217,8 @@ body {
 }
 
 .extracted-details summary { cursor: pointer; font-weight: 600; }
-.extracted-text { white-space: pre-wrap; word-break: break-word; max-height: 300px; overflow: auto; }
-.summary-text { white-space: pre-wrap; }
+.extracted-details { margin: 16px 0 24px; }
+.summary-text { white-space: pre-wrap; margin: 4px 0 0; }
   margin-top: 28px;
   background: var(--surface);
   border: 1px solid var(--border);
