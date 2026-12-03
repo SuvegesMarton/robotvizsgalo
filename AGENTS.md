@@ -17,8 +17,8 @@ DocSupportTool/
 ├── .venv/                  # Installer-managed virtualenv (git-ignored)
 ├── .env                    # Local Gemini API key (git-ignored, never pushed)
 ├── .gitignore              # Excludes .venv/, .env, __pycache__/, *.pyc, logs
-├── install_or_update.ps1   # Master setup + GitHub updater (Windows only)
-├── startup.ps1             # One-click launcher for end users (Windows only)
+├── install_or_update.cmd   # Master setup + GitHub updater (Windows only)
+├── run.cmd                 # One-click launcher for end users (Windows only)
 ├── README.md               # End-user usage instructions
 └── src/                    # Cloned GitHub repo — the only Git-tracked code
 ```
@@ -43,14 +43,14 @@ src/
 
 - **Local-only:** Flask binds to `127.0.0.1:<port>` only, never `0.0.0.0`.
 - **Three routes:** `GET /` (serve page), `POST /generate` (upload PDF + prompt,
-  return `.docx`), `GET /health` (readiness probe for `startup.ps1`).
+  return `.docx`), `GET /health` (readiness probe for `run.cmd`).
 - **In-memory processing:** PDF processed in memory; `.docx` built in memory via
   `BytesIO`. No temp files written to the user's machine.
 - **Secrets:** Gemini API key read from `.env` via `config.py`; never hard-coded,
   never logged. `.env` and `.venv/` are git-ignored and preserved across updates.
 - **Pinned dependencies:** `requirements.txt` pins all versions for reproducible
   installs (`Flask`, `google-genai`, `python-docx`, `python-dotenv`).
-- **Destructive updates by design:** `install_or_update.ps1` hard-resets `src/`
+- **Destructive updates by design:** `install_or_update.cmd` hard-resets `src/`
   to the remote branch; local edits inside `src/` are discarded intentionally.
   Documented in README.
 - **Gemini integration:** Uses `google-genai` SDK (`from google import genai`);
@@ -65,16 +65,16 @@ src/
   Logs metadata/identifiers only (filenames, sizes, counts, timings) with a
   per-request uuid4 correlation id. Never logs API key, raw PDF bytes, or full
   document/summary text. Stack traces (`exc_info=True`) go to file log only.
-- **Platform:** PowerShell scripts target Windows 10/11 (`winget`, Desktop
-  shortcut API). The Flask app itself is portable.
+- **Platform:** The `.cmd` launchers embed PowerShell and target Windows 10/11
+  (`winget`, Desktop shortcut API). The Flask app itself is portable.
 
 ## Update / Maintenance Flow
 
 1. Developer pushes to GitHub.
-2. End user re-runs `install_or_update.ps1`.
+2. End user re-runs `install_or_update.cmd`.
 3. `src/` is hard-reset to the latest commit; `.venv/` and `.env` preserved.
 4. Dependencies upgraded per pinned `requirements.txt`.
-5. User launches via `startup.ps1` (or Desktop shortcut).
+5. User launches via `run.cmd` (or Desktop shortcut).
 
 ## Implementation Status
 
@@ -84,8 +84,8 @@ Legend: ✅ implemented · 🧪 dummy (placeholder only)
 - ✅ `.gitignore`
 - ✅ `.kilocodeignore` (excludes `.env`, `.venv/`, logs, cache)
 - ✅ `AGENTS.md`
-- 🧪 `install_or_update.ps1`
-- 🧪 `startup.ps1`
+- ✅ `install_or_update.cmd`
+- ✅ `run.cmd`
 - 🧪 `README.md`
 
 ### `src/`
