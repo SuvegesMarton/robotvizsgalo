@@ -147,8 +147,8 @@ form.addEventListener("submit", async (event) => {
       throw new Error(payload.error || "Something went wrong. Please try again.");
     }
 
-    extractedText.value = payload.extracted_text || "";
-    summaryText.value = payload.summary || "";
+    extractedText.textContent = payload.extracted_text || "";
+    summaryText.textContent = payload.summary || "";
     results.hidden = false;
     results.scrollIntoView({ behavior: "smooth", block: "start" });
   } catch (error) {
@@ -169,8 +169,8 @@ function setLoading(isLoading) {
 }
 
 downloadBtn.addEventListener("click", async () => {
-  const extracted = extractedText.value;
-  const summary = summaryText.value;
+  const extracted = extractedText.textContent;
+  const summary = summaryText.textContent;
   if (!extracted.trim() && !summary.trim()) {
     showError("There is nothing to download yet.");
     return;
