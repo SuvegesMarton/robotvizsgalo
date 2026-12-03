@@ -1,0 +1,14 @@
+# Local secrets / environment — never read or leak contents
+.env
+.env.*
+
+# Virtual environment
+.venv/
+
+# Logs
+logs/
+*.log
+
+# Python cache
+__pycache__/
+*.pyc
