@@ -55,8 +55,11 @@ _SUMMARY_INSTRUCTION = (
     "user's requested focus below. Stay faithful to the transcription and do "
     "not invent information. Write the summary in " + _SUMMARY_LANGUAGE +
     " as flowing plain text (no Markdown, no bullet lists, no headings, no "
-    "extra commentary). The result will be pasted into a single table cell as "
-    "the summary of the documents, so provide only the summary text."
+    "extra commentary). Do not start with phrases like \"The document...\", "
+    "\"This document...\", or any meta description of the document; output "
+    "only the compressed content. The result will be pasted into a single "
+    "table cell as the summary of the documents, so provide only the summary "
+    "text."
 )
 
 
