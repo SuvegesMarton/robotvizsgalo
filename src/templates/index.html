@@ -52,7 +52,7 @@
           class="textarea"
           rows="3"
           placeholder="e.g. Summarize the key findings and list all action items."
-        >Extract all text from the PDF (both typed and handwritten). Then provide a concise summary highlighting key findings, decisions, action items with owners and deadlines, and any critical data points or metrics mentioned.</textarea>
+        >Provide a concise summary highlighting key findings, decisions and any critical data points or metrics mentioned.</textarea>
       </section>
 
       <button type="submit" id="generate-btn" class="btn btn-primary">
@@ -64,7 +64,7 @@
 
     <section id="loading" class="loading" hidden aria-live="polite">
       <div class="spinner" aria-hidden="true"></div>
-      <p>Processing your document&hellip; this may take a moment.</p>
+      <p id="loading-status">Processing your document&hellip; this may take a moment.</p>
     </section>
 
     <section id="results" class="results" hidden>

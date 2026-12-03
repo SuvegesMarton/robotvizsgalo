@@ -241,9 +241,6 @@ body {
 .file-meta[hidden] {
   display: none;
 }
-  .spinner {
-    animation: none;
-  }
   .btn,
   .drop-zone,
   .textarea {

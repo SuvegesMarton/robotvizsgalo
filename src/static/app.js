@@ -9,7 +9,7 @@ const fileMeta = document.getElementById("file-meta");
 const focusInput = document.getElementById("focus-input");
 const generateBtn = document.getElementById("generate-btn");
 const errorMessage = document.getElementById("error-message");
-const loading = document.getElementById("loading");
+const loadingStatus = document.getElementById("loading-status");
 const results = document.getElementById("results");
 const extractedText = document.getElementById("extracted-text");
 const summaryText = document.getElementById("summary-text");
@@ -158,9 +158,14 @@ form.addEventListener("submit", async (event) => {
   }
 });
 
+let loadingTimer = null;
+
 function setLoading(isLoading) {
   loading.hidden = !isLoading;
   generateBtn.disabled = isLoading;
+  if (isLoading) {
+    loadingStatus.textContent = "Processing your document… this may take a moment.";
+  }
 }
 
 downloadBtn.addEventListener("click", async () => {
