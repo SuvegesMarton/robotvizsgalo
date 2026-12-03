@@ -36,22 +36,27 @@ _BASE_BACKOFF_SECONDS = 2.0
 _BACKOFF_MULTIPLIER = 3.0
 _REQUEST_TIMEOUT_SECONDS = 120
 _PDF_MIME_TYPE = "application/pdf"
-_SUMMARY_LANGUAGE = "magyar"
+_SUMMARY_LANGUAGE = "magyar (Hungarian)"
 
 _TRANSCRIPTION_INSTRUCTION = (
     "You are an OCR and transcription assistant. Read every page of the "
     "attached PDF and transcribe ALL text exactly as it appears, including "
-    "typed text and handwritten notes. Preserve the reading order and page "
-    "breaks. Keep the original language of the document (do not translate). "
-    "Output only the transcription, with no commentary, headings, or summary."
+    "typed text and handwritten notes. Preserve the original reading order, "
+    "page breaks, and as much of the document structure as possible: keep "
+    "headings, lists, and table contents (do not collapse or lose information "
+    "from tables; render tables row by row). Keep the original language of "
+    "the document (do not translate). Output only the transcription, with no "
+    "commentary, headings, or summary."
 )
 
 _SUMMARY_INSTRUCTION = (
     "You are given a transcription of a document. Using ONLY that "
-    "transcription, write a clear, well-structured summary that focuses "
-    "specifically on the user's requested focus below. Stay faithful to the "
-    "transcription and do not invent information. Write the summary in "
-    f"{_SUMMARY_LANGUAGE} (Hungarian)."
+    "transcription, write a clear summary that focuses specifically on the "
+    "user's requested focus below. Stay faithful to the transcription and do "
+    "not invent information. Write the summary in " + _SUMMARY_LANGUAGE +
+    " as flowing plain text (no Markdown, no bullet lists, no headings, no "
+    "extra commentary). The result will be pasted into a single table cell as "
+    "the summary of the documents, so provide only the summary text."
 )
 
 
