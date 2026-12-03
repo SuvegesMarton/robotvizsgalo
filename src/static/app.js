@@ -163,29 +163,50 @@ function setLoading(isLoading) {
   generateBtn.disabled = isLoading;
 }
 
-downloadBtn.addEventListener("click", () => {
-  const title = "Extracted Text";
-  const escapeHtml = (text) =>
-    text
-      .replace(/&/g, "&amp;")
-      .replace(/</g, "&lt;")
-      .replace(/>/g, "&gt;");
+downloadBtn.addEventListener("click", async () => {
+  const extracted = extractedText.value;
+  const summary = summaryText.value;
+  if (!extracted.trim() && !summary.trim()) {
+    showError("There is nothing to download yet.");
+    return;
+  }
 
-  const html =
-    "<!DOCTYPE html><html><head><meta charset='UTF-8'></head><body>" +
-    "<h1>" + title + "</h1>" +
-    "<pre>" + escapeHtml(extractedText.value) + "</pre>" +
-    "<h1>Summary</h1>" +
-    "<pre>" + escapeHtml(summaryText.value) + "</pre>" +
-    "</body></html>";
+  clearError();
+  const originalLabel = downloadBtn.textContent;
+  downloadBtn.disabled = true;
+  downloadBtn.textContent = "Preparing…";
 
-  const blob = new Blob([html], { type: "application/msword" });
-  const url = URL.createObjectURL(blob);
-  const link = document.createElement("a");
-  link.href = url;
-  link.download = "DocSupportTool.doc";
-  document.body.appendChild(link);
-  link.click();
-  document.body.removeChild(link);
-  URL.revokeObjectURL(url);
+  try {
+    const response = await fetch("/download", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ extracted_text: extracted, summary }),
+    });
+
+    if (!response.ok) {
+      let message = "Failed to generate the document.";
+      try {
+        const payload = await response.json();
+        message = payload.error || message;
+      } catch (parseError) {
+        // ignore parse errors, keep default message
+      }
+      throw new Error(message);
+    }
+
+    const blob = await response.blob();
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = "DocSupportTool.docx";
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+    URL.revokeObjectURL(url);
+  } catch (error) {
+    showError(error.message || "Failed to download the document.");
+  } finally {
+    downloadBtn.disabled = false;
+    downloadBtn.textContent = originalLabel;
+  }
 });
