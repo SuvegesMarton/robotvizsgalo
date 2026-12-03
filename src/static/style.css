@@ -117,6 +117,8 @@ body {
 
 #drop-zone-title {
   font-weight: 600;
+  white-space: pre-wrap;
+  word-break: break-word;
 }
 
 #drop-zone-hint {
@@ -233,7 +235,12 @@ body {
   font-size: 0.82rem;
 }
 
-@media (prefers-reduced-motion: reduce) {
+.loading[hidden],
+.results[hidden],
+.error-message[hidden],
+.file-meta[hidden] {
+  display: none;
+}
   .spinner {
     animation: none;
   }

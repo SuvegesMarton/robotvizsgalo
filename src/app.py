@@ -23,15 +23,17 @@ def health():
 
 @app.post("/generate")
 def generate():
-    pdf = request.files.get("pdf")
+    pdfs = request.files.getlist("pdf")
     focus = (request.form.get("focus") or "").strip()
 
-    if pdf is None or not pdf.filename:
-        return jsonify({"error": "Please upload a PDF file."}), 400
-    if not pdf.filename.lower().endswith(".pdf"):
-        return jsonify({"error": "Only .pdf files are supported."}), 400
-    if not pdf.read():
-        return jsonify({"error": "The uploaded file is empty."}), 400
+    if not pdfs or not any(p.filename for p in pdfs):
+        return jsonify({"error": "Please upload at least one PDF file."}), 400
+
+    for pdf in pdfs:
+        if pdf.filename and not pdf.filename.lower().endswith(".pdf"):
+            return jsonify({"error": f"Only .pdf files are supported. Invalid file: {pdf.filename}"}), 400
+        if pdf.filename and not pdf.read():
+            return jsonify({"error": f"The uploaded file is empty: {pdf.filename}"}), 400
     if not focus:
         return jsonify({"error": "Please enter a summary focus."}), 400
 
@@ -41,7 +43,7 @@ def generate():
         {
             "extracted_text": (
                 "Placeholder extracted text.\n\n"
-                "This is where the typed and handwritten text from your PDF "
+                "This is where the typed and handwritten text from your PDFs "
                 "will appear once the AI service is connected."
             ),
             "summary": (

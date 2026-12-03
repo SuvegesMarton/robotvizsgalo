@@ -5,6 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>DocSupportTool</title>
   <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}" />
+  <link rel="icon" href="{{ url_for('static', filename='favicon.ico') }}" />
 </head>
 <body>
   <main class="container">
@@ -18,25 +19,26 @@
 
     <form id="generate-form" class="card" novalidate>
       <section class="field">
-        <label for="pdf-input" class="field-label">PDF document</label>
+        <label for="pdf-input" class="field-label">PDF documents</label>
         <div
           id="drop-zone"
           class="drop-zone"
           role="button"
           tabindex="0"
-          aria-label="Upload a PDF file"
+          aria-label="Upload PDF files"
         >
           <input
             type="file"
             id="pdf-input"
             name="pdf"
             accept="application/pdf,.pdf"
+            multiple
             hidden
           />
           <span class="drop-zone-icon" aria-hidden="true">&#128196;</span>
           <span class="drop-zone-text">
-            <span id="drop-zone-title">Drag &amp; drop a PDF here</span>
-            <span id="drop-zone-hint">or click to browse (max 25&nbsp;MB)</span>
+            <span id="drop-zone-title">Drag &amp; drop PDFs here</span>
+            <span id="drop-zone-hint">or click to browse (max 25&nbsp;MB each)</span>
           </span>
         </div>
         <p id="file-meta" class="file-meta" hidden></p>
@@ -50,7 +52,7 @@
           class="textarea"
           rows="3"
           placeholder="e.g. Summarize the key findings and list all action items."
-        ></textarea>
+        >Extract all text from the PDF (both typed and handwritten). Then provide a concise summary highlighting key findings, decisions, action items with owners and deadlines, and any critical data points or metrics mentioned.</textarea>
       </section>
 
       <button type="submit" id="generate-btn" class="btn btn-primary">
@@ -85,9 +87,6 @@
       </button>
     </section>
 
-    <footer class="app-footer">
-      <p>Local-only &middot; Your PDF is processed in memory and sent only to Google Gemini.</p>
-    </footer>
   </main>
 
   <script src="{{ url_for('static', filename='app.js') }}"></script>

@@ -15,7 +15,7 @@ const extractedText = document.getElementById("extracted-text");
 const summaryText = document.getElementById("summary-text");
 const downloadBtn = document.getElementById("download-btn");
 
-let selectedFile = null;
+let selectedFiles = [];
 
 function showError(message) {
   errorMessage.textContent = message;
@@ -33,35 +33,40 @@ function formatSize(bytes) {
   return (bytes / (1024 * 1024)).toFixed(1) + " MB";
 }
 
-function setFile(file) {
+function updateFileList() {
   clearError();
 
-  if (!file) {
-    selectedFile = null;
+  if (selectedFiles.length === 0) {
     fileMeta.hidden = true;
-    dropTitle.textContent = "Drag & drop a PDF here";
-    dropHint.textContent = "or click to browse (max 25 MB)";
+    dropTitle.textContent = "Drag & drop PDFs here";
+    dropHint.textContent = "or click to browse (max 25 MB each)";
     return;
   }
 
-  if (!file.name.toLowerCase().endsWith(".pdf")) {
-    showError("Only .pdf files are supported.");
-    return;
-  }
-  if (file.size === 0) {
-    showError("The selected file is empty.");
-    return;
-  }
-  if (file.size > MAX_SIZE) {
-    showError("The file is too large (max 25 MB).");
-    return;
-  }
-
-  selectedFile = file;
-  dropTitle.textContent = file.name;
-  dropHint.textContent = "Click to choose a different file";
-  fileMeta.textContent = formatSize(file.size) + " \u00b7 ready";
+  const names = selectedFiles.map(f => f.name).join("\n");
+  const totalSize = selectedFiles.reduce((sum, f) => sum + f.size, 0);
+  dropTitle.textContent = selectedFiles.length === 1 ? selectedFiles[0].name : selectedFiles.map(f => f.name).join("\n");
+  dropHint.textContent = "Click to choose different files";
+  fileMeta.textContent = `${formatSize(totalSize)} · ${selectedFiles.length} file(s) ready`;
   fileMeta.hidden = false;
+}
+
+function validateFiles(files) {
+  for (const file of files) {
+    if (!file.name.toLowerCase().endsWith(".pdf")) {
+      showError("Only .pdf files are supported.");
+      return false;
+    }
+    if (file.size === 0) {
+      showError("One of the selected files is empty.");
+      return false;
+    }
+    if (file.size > MAX_SIZE) {
+      showError("One or more files are too large (max 25 MB each).");
+      return false;
+    }
+  }
+  return true;
 }
 
 dropZone.addEventListener("click", () => pdfInput.click());
@@ -72,7 +77,14 @@ dropZone.addEventListener("keydown", (event) => {
   }
 });
 
-pdfInput.addEventListener("change", () => setFile(pdfInput.files[0]));
+pdfInput.addEventListener("change", () => {
+  const files = Array.from(pdfInput.files);
+  if (validateFiles(files)) {
+    selectedFiles = files;
+    updateFileList();
+  }
+  pdfInput.value = "";
+});
 
 ["dragenter", "dragover"].forEach((type) =>
   dropZone.addEventListener(type, (event) => {
@@ -89,16 +101,19 @@ pdfInput.addEventListener("change", () => setFile(pdfInput.files[0]));
 );
 
 dropZone.addEventListener("drop", (event) => {
-  const file = event.dataTransfer.files[0];
-  setFile(file);
+  const files = Array.from(event.dataTransfer.files);
+  if (validateFiles(files)) {
+    selectedFiles = files;
+    updateFileList();
+  }
 });
 
 form.addEventListener("submit", async (event) => {
   event.preventDefault();
   clearError();
 
-  if (!selectedFile) {
-    showError("Please upload a PDF file.");
+  if (selectedFiles.length === 0) {
+    showError("Please upload at least one PDF file.");
     return;
   }
 
@@ -109,7 +124,7 @@ form.addEventListener("submit", async (event) => {
   }
 
   const data = new FormData();
-  data.append("pdf", selectedFile);
+  selectedFiles.forEach(file => data.append("pdf", file));
   data.append("focus", focus);
 
   setLoading(true);
