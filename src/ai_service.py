@@ -50,16 +50,21 @@ _TRANSCRIPTION_INSTRUCTION = (
 )
 
 _SUMMARY_INSTRUCTION = (
-    "You are given a transcription of a document. Using ONLY that "
-    "transcription, write a clear summary that focuses specifically on the "
-    "user's requested focus below. Stay faithful to the transcription and do "
-    "not invent information. Write the summary in " + _SUMMARY_LANGUAGE +
-    " as flowing plain text (no Markdown, no bullet lists, no headings, no "
-    "extra commentary). Do not start with phrases like \"The document...\", "
-    "\"This document...\", or any meta description of the document; output "
-    "only the compressed content. The result will be pasted into a single "
-    "table cell as the summary of the documents, so provide only the summary "
-    "text."
+    "You are given a transcription of a document. Compress ONLY that "
+    "transcription into dense, factual plain text focused on the user's "
+    "requested focus below. Keep all concrete information: names, numbers, "
+    "dates, measurements, technical terms, actions, decisions, conditions, "
+    "requirements, and direct quotes where useful. Strip all introductory, "
+    "concluding, explanatory, and meta phrases such as \"The document...\", "
+    "\"This document...\", \"The text...\", \"A dokumentum...\", \"A leírás...\", "
+    "\"A szöveg...\", \"Ez a dokumentum...\", \"Ez a leírás...\", \"Ez a szöveg...\", "
+    "\"the shown works mean that\", \"it follows that\", \"according to the "
+    "document\", \"based on the text\", \"the author states\", \"it is "
+    "mentioned\". Do not summarize, interpret, infer, or add commentary. "
+    "Output only the compressed facts in Hungarian (" + _SUMMARY_LANGUAGE + "), "
+    "as a single flowing paragraph with no Markdown, no bullets, no headings, "
+    "no sentences framing the source, and no opening or closing phrases. The "
+    "result is pasted into a single table cell as the compressed content."
 )
 
 
