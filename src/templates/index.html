@@ -1,1 +1,95 @@
-<!-- Dummy index.html -->
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>DocSupportTool</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}" />
+</head>
+<body>
+  <main class="container">
+    <header class="app-header">
+      <h1>DocSupportTool</h1>
+      <p class="subtitle">
+        Upload a PDF, tell us what to focus on, and get an editable Word
+        document with the extracted text and a targeted summary.
+      </p>
+    </header>
+
+    <form id="generate-form" class="card" novalidate>
+      <section class="field">
+        <label for="pdf-input" class="field-label">PDF document</label>
+        <div
+          id="drop-zone"
+          class="drop-zone"
+          role="button"
+          tabindex="0"
+          aria-label="Upload a PDF file"
+        >
+          <input
+            type="file"
+            id="pdf-input"
+            name="pdf"
+            accept="application/pdf,.pdf"
+            hidden
+          />
+          <span class="drop-zone-icon" aria-hidden="true">&#128196;</span>
+          <span class="drop-zone-text">
+            <span id="drop-zone-title">Drag &amp; drop a PDF here</span>
+            <span id="drop-zone-hint">or click to browse (max 25&nbsp;MB)</span>
+          </span>
+        </div>
+        <p id="file-meta" class="file-meta" hidden></p>
+      </section>
+
+      <section class="field">
+        <label for="focus-input" class="field-label">Summary focus</label>
+        <textarea
+          id="focus-input"
+          name="focus"
+          class="textarea"
+          rows="3"
+          placeholder="e.g. Summarize the key findings and list all action items."
+        ></textarea>
+      </section>
+
+      <button type="submit" id="generate-btn" class="btn btn-primary">
+        Generate document
+      </button>
+
+      <p id="error-message" class="error-message" role="alert" hidden></p>
+    </form>
+
+    <section id="loading" class="loading" hidden aria-live="polite">
+      <div class="spinner" aria-hidden="true"></div>
+      <p>Processing your document&hellip; this may take a moment.</p>
+    </section>
+
+    <section id="results" class="results" hidden>
+      <div class="field">
+        <label for="extracted-text" class="field-label">
+          Extracted text <span class="hint">(editable)</span>
+        </label>
+        <textarea id="extracted-text" class="textarea textarea-large" rows="12"></textarea>
+      </div>
+
+      <div class="field">
+        <label for="summary-text" class="field-label">
+          Summary <span class="hint">(editable)</span>
+        </label>
+        <textarea id="summary-text" class="textarea textarea-large" rows="8"></textarea>
+      </div>
+
+      <button type="button" id="download-btn" class="btn btn-primary">
+        Download .docx
+      </button>
+    </section>
+
+    <footer class="app-footer">
+      <p>Local-only &middot; Your PDF is processed in memory and sent only to Google Gemini.</p>
+    </footer>
+  </main>
+
+  <script src="{{ url_for('static', filename='app.js') }}"></script>
+</body>
+</html>

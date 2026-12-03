@@ -90,11 +90,11 @@ Legend: ✅ implemented · 🧪 dummy (placeholder only)
 
 ### `src/`
 - ✅ `requirements.txt`
-- 🧪 `app.py`
+- ✅ `app.py`
 - 🧪 `ai_service.py`
 - 🧪 `doc_service.py`
 - 🧪 `config.py`
 - 🧪 `logging_config.py`
-- 🧪 `templates/index.html`
-- 🧪 `static/style.css`
-- 🧪 `static/app.js`
+- ✅ `templates/index.html`
+- ✅ `static/style.css`
+- ✅ `static/app.js`
