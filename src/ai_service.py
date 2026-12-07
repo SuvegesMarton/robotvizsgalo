@@ -36,35 +36,44 @@ _BASE_BACKOFF_SECONDS = 2.0
 _BACKOFF_MULTIPLIER = 3.0
 _REQUEST_TIMEOUT_SECONDS = 120
 _PDF_MIME_TYPE = "application/pdf"
-_SUMMARY_LANGUAGE = "magyar (Hungarian)"
 
-_TRANSCRIPTION_INSTRUCTION = (
-    "You are an OCR and transcription assistant. Read every page of the "
-    "attached PDF and transcribe ALL text exactly as it appears, including "
-    "typed text and handwritten notes. Preserve the original reading order, "
-    "page breaks, and as much of the document structure as possible: keep "
-    "headings, lists, and table contents (do not collapse or lose information "
-    "from tables; render tables row by row). Keep the original language of "
-    "the document (do not translate). Output only the transcription, with no "
-    "commentary, headings, or summary."
+_MEDIA_RESOLUTION = types.MediaResolution.MEDIA_RESOLUTION_MEDIUM
+_GENERATION_CONFIG = types.GenerateContentConfig(
+    temperature=0.2,
+    max_output_tokens=2500,
+    thinking_config=types.ThinkingConfig(thinking_level=types.ThinkingLevel.LOW),
+    media_resolution=_MEDIA_RESOLUTION,
 )
 
-_SUMMARY_INSTRUCTION = (
-    "You are given a transcription of a document. Compress ONLY that "
-    "transcription into dense, factual plain text focused on the user's "
-    "requested focus below. Keep all concrete information: names, numbers, "
-    "dates, measurements, technical terms, actions, decisions, conditions, "
-    "requirements, and direct quotes where useful. Strip all introductory, "
-    "concluding, explanatory, and meta phrases such as \"The document...\", "
-    "\"This document...\", \"The text...\", \"A dokumentum...\", \"A leírás...\", "
-    "\"A szöveg...\", \"Ez a dokumentum...\", \"Ez a leírás...\", \"Ez a szöveg...\", "
-    "\"the shown works mean that\", \"it follows that\", \"according to the "
-    "document\", \"based on the text\", \"the author states\", \"it is "
-    "mentioned\". Do not summarize, interpret, infer, or add commentary. "
-    "Output only the compressed facts in Hungarian (" + _SUMMARY_LANGUAGE + "), "
-    "as a single flowing paragraph with no Markdown, no bullets, no headings, "
-    "no sentences framing the source, and no opening or closing phrases. The "
-    "result is pasted into a single table cell as the compressed content."
+_SUMMARY_ONLY_INSTRUCTION = (
+    "You are a precision document analyst. Read the attached Hungarian PDF and "
+    "produce a dense, strictly factual Hungarian summary tailored exclusively to "
+    "the user's focus.\n\n"
+    "CONTENT & ACCURACY RULES:\n"
+    "- Relevance filter: Extract ONLY facts directly relevant to the user's "
+    "focus. Completely ignore unrelated sections, legal boilerplate, and empty "
+    "form fields (such as rows containing only \"/\" or \".......\").\n"
+    "- Visual & form parsing: Pay close attention to typography and markings. "
+    "For binary choices (such as \"igen / nem\"), inspect font weight/markings "
+    "and state ONLY the selected option—never output \"igen / nem\".\n"
+    "- High-signal precision: Preserve exact names, institutions, ID/reference "
+    "numbers, dates, durations, frequencies, measurements, scores, diagnoses, "
+    "conditions, obligations, and short verbatim quotes where exact wording "
+    "matters.\n"
+    "- Cross-page synthesis: Merge scattered facts across pages in a logical "
+    "order (chronological or thematic). Distinguish prior history from current "
+    "findings, and prioritize final decisions or recommendations.\n"
+    "- Zero extrapolation: Rely strictly on the document. If no information "
+    "matches the user's focus, output only: \"A dokumentum nem tartalmaz a "
+    "fókuszhoz kapcsolódó információt.\"\n\n"
+    "OUTPUT & TOKEN-EFFICIENCY RULES:\n"
+    "- Write in tight, information-dense Hungarian using compact phrasing. "
+    "Eliminate filler words, redundant subject repetition, and meta-framing "
+    "(never start with \"A dokumentum alapján...\", \"Az irat szerint...\", or "
+    "\"Összefoglalva...\").\n"
+    "- Output plain text only: no Markdown, no asterisks, no bullet points, no "
+    "headings, and no line breaks. Return a single, tightly packed paragraph "
+    "containing only the extracted facts."
 )
 
 
@@ -128,25 +137,15 @@ def extract_and_summarize(
 
     client = _create_client(api_key)
 
-    # Step 1: transcribe the PDF(s).
-    extracted_text = _call_model(
-        client,
-        model,
-        _build_transcription_contents(pdfs),
-        cid=cid,
-        stage="transcription",
-    )
-
-    # Step 2: summarize the transcription (Hungarian, focused).
+    # Single call: summary only.
     summary = _call_model(
         client,
         model,
-        _build_summary_contents(focus_text, extracted_text),
+        _build_summary_only_contents(pdfs, focus_text),
         cid=cid,
         stage="summary",
     )
-
-    return AIResult(extracted_text=extracted_text, summary=summary)
+    return AIResult(extracted_text="not returned", summary=summary)
 
 
 # ---------------------------------------------------------------------------
@@ -166,31 +165,18 @@ def _create_client(api_key: str) -> genai.Client:
     )
 
 
-def _build_transcription_contents(pdfs: list[tuple[str, bytes]]) -> list[types.Content]:
-    pdf_parts: list[types.Part] = [
-        types.Part.from_bytes(data=data, mime_type=_PDF_MIME_TYPE)
+def _build_summary_only_contents(pdfs, focus_text):
+    pdf_parts = [
+        types.Part.from_bytes(data=data, mime_type=_PDF_MIME_TYPE, media_resolution=_MEDIA_RESOLUTION  )
         for _, data in pdfs
     ]
     return [
         types.Content(
             role="user",
             parts=[
-                types.Part.from_text(text=_TRANSCRIPTION_INSTRUCTION),
-                *pdf_parts,
-            ],
-        )
-    ]
-
-
-def _build_summary_contents(focus_text: str, extracted_text: str) -> list[types.Content]:
-    return [
-        types.Content(
-            role="user",
-            parts=[
-                types.Part.from_text(text=_SUMMARY_INSTRUCTION),
+                types.Part.from_text(text=_SUMMARY_ONLY_INSTRUCTION),
                 types.Part.from_text(text=f"Summary focus: {focus_text}"),
-                types.Part.from_text(text="Transcription:"),
-                types.Part.from_text(text=extracted_text),
+                *pdf_parts,
             ],
         )
     ]
@@ -198,9 +184,13 @@ def _build_summary_contents(focus_text: str, extracted_text: str) -> list[types.
 
 def _generate_text(
     client: genai.Client, model: str, contents: list[types.Content]
-) -> str:
-    response = client.models.generate_content(model=model, contents=contents)
-    return (response.text or "").strip()
+):
+    response = client.models.generate_content(
+        model=model,
+        contents=contents,
+        config=_GENERATION_CONFIG,
+    )
+    return response
 
 
 def _call_model(
@@ -216,20 +206,24 @@ def _call_model(
     for attempt in range(1, _MAX_ATTEMPTS + 1):
         started = time.monotonic()
         try:
-            text = _generate_text(client, model, contents)
+            response = _generate_text(client, model, contents)
+            text = (getattr(response, "text", None) or "").strip()
             if not text:
                 raise AIAPIError("Gemini returned an empty response.")
 
             latency_ms = int((time.monotonic() - started) * 1000)
             logger.info(
                 "Gemini API call success cid=%s stage=%s model=%s attempt=%d "
-                "latency_ms=%d response_chars=%d",
+                "latency_ms=%d prompt_tokens=%s thoughts_tokens=%s "
+                "candidates_tokens=%s",
                 cid,
                 stage,
                 model,
                 attempt,
                 latency_ms,
-                len(text),
+                getattr(getattr(response, "usage_metadata", None), "prompt_token_count", None),
+                getattr(getattr(response, "usage_metadata", None), "thoughts_token_count", None),
+                getattr(getattr(response, "usage_metadata", None), "candidates_token_count", None),
             )
             return text
 
@@ -305,3 +299,5 @@ def _is_timeout(exc: BaseException | None) -> bool:
 def _sleep_backoff(attempt: int) -> None:
     delay = _BASE_BACKOFF_SECONDS * (_BACKOFF_MULTIPLIER ** (attempt - 1))
     time.sleep(delay)
+
+
