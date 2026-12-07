@@ -114,10 +114,7 @@ def extract_and_summarize(
     Returns an :class:`AIResult`. Raises a subclass of :class:`AIServiceError`
     on failure.
     """
-    if not pdfs:
-        raise AIConfigurationError("No PDF data supplied to the AI service.")
-    if not focus or not focus.strip():
-        raise AIConfigurationError("Summary focus must be a non-empty string.")
+    _validate_inputs(pdfs, focus)
 
     api_key = getattr(config, "GEMINI_API_KEY", None)
     if not api_key:
@@ -129,17 +126,52 @@ def extract_and_summarize(
     cid = correlation_id or "-"
     focus_text = focus.strip()
 
-    client = genai.Client(
+    client = _create_client(api_key)
+
+    # Step 1: transcribe the PDF(s).
+    extracted_text = _call_model(
+        client,
+        model,
+        _build_transcription_contents(pdfs),
+        cid=cid,
+        stage="transcription",
+    )
+
+    # Step 2: summarize the transcription (Hungarian, focused).
+    summary = _call_model(
+        client,
+        model,
+        _build_summary_contents(focus_text, extracted_text),
+        cid=cid,
+        stage="summary",
+    )
+
+    return AIResult(extracted_text=extracted_text, summary=summary)
+
+
+# ---------------------------------------------------------------------------
+# Helpers
+# ---------------------------------------------------------------------------
+def _validate_inputs(pdfs: list[tuple[str, bytes]], focus: str) -> None:
+    if not pdfs:
+        raise AIConfigurationError("No PDF data supplied to the AI service.")
+    if not focus or not focus.strip():
+        raise AIConfigurationError("Summary focus must be a non-empty string.")
+
+
+def _create_client(api_key: str) -> genai.Client:
+    return genai.Client(
         api_key=api_key,
         http_options=types.HttpOptions(timeout=_REQUEST_TIMEOUT_SECONDS * 1000),
     )
 
-    # Step 1: transcribe the PDF(s).
+
+def _build_transcription_contents(pdfs: list[tuple[str, bytes]]) -> list[types.Content]:
     pdf_parts: list[types.Part] = [
         types.Part.from_bytes(data=data, mime_type=_PDF_MIME_TYPE)
         for _, data in pdfs
     ]
-    transcription_contents = [
+    return [
         types.Content(
             role="user",
             parts=[
@@ -148,12 +180,10 @@ def extract_and_summarize(
             ],
         )
     ]
-    extracted_text = _call_model(
-        client, model, transcription_contents, cid=cid, stage="transcription"
-    )
 
-    # Step 2: summarize the transcription (Hungarian, focused).
-    summary_contents = [
+
+def _build_summary_contents(focus_text: str, extracted_text: str) -> list[types.Content]:
+    return [
         types.Content(
             role="user",
             parts=[
@@ -164,16 +194,15 @@ def extract_and_summarize(
             ],
         )
     ]
-    summary = _call_model(
-        client, model, summary_contents, cid=cid, stage="summary"
-    )
-
-    return AIResult(extracted_text=extracted_text, summary=summary)
 
 
-# ---------------------------------------------------------------------------
-# Helpers
-# ---------------------------------------------------------------------------
+def _generate_text(
+    client: genai.Client, model: str, contents: list[types.Content]
+) -> str:
+    response = client.models.generate_content(model=model, contents=contents)
+    return (response.text or "").strip()
+
+
 def _call_model(
     client: genai.Client,
     model: str,
@@ -187,15 +216,11 @@ def _call_model(
     for attempt in range(1, _MAX_ATTEMPTS + 1):
         started = time.monotonic()
         try:
-            response = client.models.generate_content(
-                model=model,
-                contents=contents,
-            )
-            latency_ms = int((time.monotonic() - started) * 1000)
-            text = (response.text or "").strip()
+            text = _generate_text(client, model, contents)
             if not text:
                 raise AIAPIError("Gemini returned an empty response.")
 
+            latency_ms = int((time.monotonic() - started) * 1000)
             logger.info(
                 "Gemini API call success cid=%s stage=%s model=%s attempt=%d "
                 "latency_ms=%d response_chars=%d",
@@ -210,23 +235,36 @@ def _call_model(
 
         except Exception as exc:  # noqa: BLE001 - convert to typed error below
             last_error = exc
-            is_timeout = _is_timeout(exc)
-            logger.warning(
-                "Gemini API %s cid=%s stage=%s model=%s attempt=%d "
-                "error_type=%s message=%s",
-                "timeout" if is_timeout else "failure",
-                cid,
-                stage,
-                model,
-                attempt,
-                type(exc).__name__,
-                str(exc)[:200],
-                exc_info=True,
-            )
+            _log_failure(exc, cid, stage, model, attempt)
             if attempt >= _MAX_ATTEMPTS:
                 break
             _sleep_backoff(attempt)
 
+    _log_exhausted(cid, stage, model, last_error)
+    _raise_for_error(last_error)
+
+
+def _log_failure(
+    exc: BaseException, cid: str, stage: str, model: str, attempt: int
+) -> None:
+    is_timeout = _is_timeout(exc)
+    logger.warning(
+        "Gemini API %s cid=%s stage=%s model=%s attempt=%d "
+        "error_type=%s message=%s",
+        "timeout" if is_timeout else "failure",
+        cid,
+        stage,
+        model,
+        attempt,
+        type(exc).__name__,
+        str(exc)[:200],
+        exc_info=True,
+    )
+
+
+def _log_exhausted(
+    cid: str, stage: str, model: str, last_error: BaseException | None
+) -> None:
     logger.error(
         "Gemini API call failed cid=%s stage=%s model=%s attempts=%d error_type=%s",
         cid,
@@ -235,6 +273,9 @@ def _call_model(
         _MAX_ATTEMPTS,
         type(last_error).__name__ if last_error else "Unknown",
     )
+
+
+def _raise_for_error(last_error: BaseException | None) -> None:
     if _is_timeout(last_error):
         raise AITimeoutError(
             "The AI service took too long to respond. Please try again."
