@@ -11,11 +11,26 @@ const generateBtn = document.getElementById("generate-btn");
 const errorMessage = document.getElementById("error-message");
 const loadingStatus = document.getElementById("loading-status");
 const results = document.getElementById("results");
-const extractedText = document.getElementById("extracted-text");
 const summaryText = document.getElementById("summary-text");
 const downloadBtn = document.getElementById("download-btn");
 
+const micRecordBtn = document.getElementById("mic-record-btn");
+const micStopBtn = document.getElementById("mic-stop-btn");
+const micStatus = document.getElementById("mic-status");
+const transcribeBtn = document.getElementById("transcribe-btn");
+const transcriptText = document.getElementById("transcript-text");
+const speechSummaryText = document.getElementById("speech-summary-text");
+const speechFocusInput = document.getElementById("speech-focus-input");
+const speechErrorMessage = document.getElementById("speech-error-message");
+const transcriptSection = document.getElementById("transcript-section");
+const speechSummarySection = document.getElementById("speech-summary-section");
+const transcriptToggleWrap = document.getElementById("transcript-toggle-wrap");
+
 let selectedFiles = [];
+
+let mediaRecorder = null;
+let audioChunks = [];
+let recordedBlob = null;
 
 function showError(message) {
   errorMessage.textContent = message;
@@ -25,6 +40,16 @@ function showError(message) {
 function clearError() {
   errorMessage.hidden = true;
   errorMessage.textContent = "";
+}
+
+function showSpeechError(message) {
+  speechErrorMessage.textContent = message;
+  speechErrorMessage.hidden = false;
+}
+
+function clearSpeechError() {
+  speechErrorMessage.hidden = true;
+  speechErrorMessage.textContent = "";
 }
 
 function formatSize(bytes) {
@@ -108,6 +133,123 @@ dropZone.addEventListener("drop", (event) => {
   }
 });
 
+function updateMicState(recording) {
+  micRecordBtn.disabled = recording;
+  micStopBtn.disabled = !recording;
+  transcribeBtn.disabled = !recordedBlob || recording;
+  if (recording) {
+    micStatus.textContent = "Recording…";
+    micStatus.classList.add("recording");
+  } else {
+    micStatus.textContent = recordedBlob
+      ? `${formatSize(recordedBlob.size)} recorded`
+      : "No audio recorded";
+    micStatus.classList.remove("recording");
+  }
+}
+
+micRecordBtn.addEventListener("click", async () => {
+  clearSpeechError();
+  if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+    showSpeechError("Your browser does not support microphone recording.");
+    return;
+  }
+  if (!window.MediaRecorder) {
+    showSpeechError("Your browser does not support audio recording.");
+    return;
+  }
+  try {
+    const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+    audioChunks = [];
+    mediaRecorder = new MediaRecorder(stream);
+    mediaRecorder.ondataavailable = (event) => {
+      if (event.data.size > 0) {
+        audioChunks.push(event.data);
+      }
+    };
+    mediaRecorder.onstop = () => {
+      stream.getTracks().forEach((track) => track.stop());
+      recordedBlob = new Blob(audioChunks, { type: "audio/webm" });
+      updateMicState(false);
+    };
+    mediaRecorder.onerror = () => {
+      showSpeechError("Recording failed.");
+      stream.getTracks().forEach((track) => track.stop());
+      updateMicState(false);
+    };
+    mediaRecorder.start();
+    updateMicState(true);
+  } catch (error) {
+    showSpeechError("Could not access the microphone. Please allow microphone access.");
+  }
+});
+
+micStopBtn.addEventListener("click", () => {
+  if (mediaRecorder && mediaRecorder.state !== "inactive") {
+    mediaRecorder.stop();
+  }
+});
+
+transcribeBtn.addEventListener("click", async () => {
+  clearSpeechError();
+
+  if (!recordedBlob) {
+    showSpeechError("Please record audio first.");
+    return;
+  }
+
+  const focus = speechFocusInput.value.trim();
+  if (!focus) {
+    showSpeechError("Please enter a summary focus.");
+    return;
+  }
+
+  transcriptText.value = "";
+  speechSummaryText.value = "";
+  setLoading(true, "Transcribing speech… this may take a moment.");
+  transcribeBtn.disabled = true;
+
+  try {
+    const data = new FormData();
+    data.append("audio", recordedBlob, "speech.webm");
+    data.append("focus", focus);
+
+    const response = await fetch("/transcribe-speech", {
+      method: "POST",
+      body: data,
+    });
+
+    let payload;
+    try {
+      payload = await response.json();
+    } catch (parseError) {
+      throw new Error("Unexpected response from the server.");
+    }
+
+    if (!response.ok) {
+      throw new Error(payload.error || "Failed to transcribe speech.");
+    }
+
+    transcriptText.value = payload.transcript || "";
+    speechSummaryText.value = payload.summary || "";
+    transcriptToggleWrap.hidden = false;
+    transcriptSection.hidden = false;
+    speechSummarySection.hidden = false;
+    transcriptToggleWrap.setAttribute("aria-expanded", "true");
+  } catch (error) {
+    showSpeechError(error.message || "Failed to transcribe speech.");
+  } finally {
+    setLoading(false);
+    transcribeBtn.disabled = false;
+  }
+});
+
+transcriptToggleWrap.addEventListener("click", () => {
+  const expanded = transcriptToggleWrap.getAttribute("aria-expanded") === "true";
+  transcriptToggleWrap.setAttribute("aria-expanded", String(!expanded));
+  transcriptSection.hidden = expanded;
+});
+
 form.addEventListener("submit", async (event) => {
   event.preventDefault();
   clearError();
@@ -147,8 +289,7 @@ form.addEventListener("submit", async (event) => {
       throw new Error(payload.error || "Something went wrong. Please try again.");
     }
 
-    extractedText.textContent = payload.extracted_text || "";
-    summaryText.textContent = payload.summary || "";
+    summaryText.value = payload.summary || "";
     results.hidden = false;
     results.scrollIntoView({ behavior: "smooth", block: "start" });
   } catch (error) {
@@ -160,18 +301,19 @@ form.addEventListener("submit", async (event) => {
 
 let loadingTimer = null;
 
-function setLoading(isLoading) {
+function setLoading(isLoading, statusText) {
   loading.hidden = !isLoading;
   generateBtn.disabled = isLoading;
+  transcribeBtn.disabled = isLoading;
   if (isLoading) {
-    loadingStatus.textContent = "Processing your document… this may take a moment.";
+    loadingStatus.textContent = statusText || "Processing your document… this may take a moment.";
   }
 }
 
 downloadBtn.addEventListener("click", async () => {
-  const extracted = extractedText.textContent;
-  const summary = summaryText.textContent;
-  if (!extracted.trim() && !summary.trim()) {
+  const summary = summaryText.value;
+  const speechSummary = speechSummaryText.value;
+  if (!summary.trim() && !speechSummary.trim()) {
     showError("There is nothing to download yet.");
     return;
   }
@@ -185,7 +327,7 @@ downloadBtn.addEventListener("click", async () => {
     const response = await fetch("/download", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ extracted_text: extracted, summary }),
+      body: JSON.stringify({ summary, speech_summary: speechSummary }),
     });
 
     if (!response.ok) {

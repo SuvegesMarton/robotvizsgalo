@@ -101,7 +101,6 @@ class AIAPIError(AIServiceError):
 # ---------------------------------------------------------------------------
 @dataclass
 class AIResult:
-    extracted_text: str
     summary: str
 
 
@@ -125,6 +124,9 @@ def extract_and_summarize(
     """
     _validate_inputs(pdfs, focus)
 
+    if getattr(config, "TESTING", False):
+        return AIResult(summary="Summary comes here (now in testing mode).")
+
     api_key = getattr(config, "GEMINI_API_KEY", None)
     if not api_key:
         raise AIConfigurationError(
@@ -145,7 +147,7 @@ def extract_and_summarize(
         cid=cid,
         stage="summary",
     )
-    return AIResult(extracted_text="not returned", summary=summary)
+    return AIResult(summary=summary)
 
 
 # ---------------------------------------------------------------------------

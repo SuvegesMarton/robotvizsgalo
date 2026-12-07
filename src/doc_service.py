@@ -19,21 +19,16 @@ _DEFAULT_FILENAME = "DocSupportTool.docx"
 
 
 def build_docx(
-    extracted_text: str,
     summary: str,
     *,
     filename: str = _DEFAULT_FILENAME,
     correlation_id: str | None = None,
 ) -> bytes:
-    """Return a ``.docx`` document as bytes containing the extracted text and
-    the summary. ``filename`` is used only for logging/correlation.
+    """Return a ``.docx`` document as bytes containing the summary. ``filename`` is used only for logging/correlation.
     """
     cid = correlation_id or "-"
 
     document = Document()
-
-    document.add_heading("Extracted Text", level=1)
-    _add_body(document, extracted_text)
 
     document.add_heading("Summary", level=1)
     _add_body(document, summary)

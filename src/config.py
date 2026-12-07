@@ -29,7 +29,9 @@ PORT = int(os.environ.get("DOCSUPPORTTOOL_PORT", "5000"))
 # --- Upload limits ----------------------------------------------------------
 MAX_SIZE = 25 * 1024 * 1024  # 25 MB per file
 
-# --- Logging ----------------------------------------------------------------
+# --- Testing ----------------------------------------------------------------
+TESTING = True
+
 LOG_DIR = os.path.join(_ROOT_DIR, "logs")
 LOG_FILE = os.path.join(LOG_DIR, "app.log")
 LOG_MAX_BYTES = 1 * 1024 * 1024  # 1 MB per file

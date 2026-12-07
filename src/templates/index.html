@@ -17,9 +17,14 @@
       </p>
     </header>
 
-    <form id="generate-form" class="card" novalidate>
+    <div class="card">
+      <h2 class="card-title">PDF documents</h2>
+      <p class="card-subtitle">
+        Upload PDFs, tell us what to focus on, and get an editable Word document.
+      </p>
+      <form id="generate-form" novalidate>
       <section class="field">
-        <label for="pdf-input" class="field-label">PDF documents</label>
+        <label for="pdf-input" class="field-label">Upload PDF files</label>
         <div
           id="drop-zone"
           class="drop-zone"
@@ -68,20 +73,67 @@
     </section>
 
     <section id="results" class="results" hidden>
-      <details id="extracted-details" class="extracted-details">
-        <summary>Extracted text (click to expand)</summary>
-        <pre id="extracted-text" class="extracted-text"></pre>
-      </details>
-
       <div class="field">
         <label class="field-label">Summary</label>
-        <p id="summary-text" class="summary-text"></p>
+        <textarea id="summary-text" class="textarea" rows="6"></textarea>
       </div>
 
-      <button type="button" id="download-btn" class="btn btn-primary">
-        Download .docx
-      </button>
     </section>
+
+    </div>
+
+    <div class="card" id="speech-card">
+      <h2 class="card-title">Microphone speech</h2>
+      <p class="card-subtitle">
+        Record Hungarian speech, transcribe it with Gemini, and summarize it.
+      </p>
+
+      <section class="field">
+        <label for="speech-focus-input" class="field-label">Speech focus</label>
+        <textarea
+          id="speech-focus-input"
+          name="speech-focus"
+          class="textarea"
+          rows="3"
+          placeholder="e.g. Extract the main decisions and action items."
+        ></textarea>
+      </section>
+
+      <div class="mic-controls">
+        <button type="button" id="mic-record-btn" class="btn btn-primary">
+          Record speech
+        </button>
+        <button type="button" id="mic-stop-btn" class="btn btn-primary btn-stop" disabled>
+          Stop
+        </button>
+        <span id="mic-status" class="mic-status">No audio recorded</span>
+      </div>
+
+      <p id="speech-error-message" class="error-message" role="alert" hidden></p>
+
+      <button type="button" id="transcribe-btn" class="btn btn-primary">
+        Transcribe &amp; summarize
+      </button>
+
+      <div class="field" id="transcript-toggle-wrap" hidden>
+        <label class="field-label">
+          Transcript <span class="triangle" aria-hidden="true">▸</span>
+        </label>
+      </div>
+      <section class="field" id="transcript-section" hidden>
+        <label class="field-label">Transcript</label>
+        <textarea id="transcript-text" class="textarea" rows="4"></textarea>
+      </section>
+
+      <section class="field" id="speech-summary-section" hidden>
+        <label class="field-label">Speech summary</label>
+        <textarea id="speech-summary-text" class="textarea" rows="6"></textarea>
+      </section>
+    </div>
+
+    <button type="button" id="download-btn" class="btn btn-primary">
+      Download .docx
+    </button>
 
   </main>
 

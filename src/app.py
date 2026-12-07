@@ -73,7 +73,6 @@ def generate():
 
     return jsonify(
         {
-            "extracted_text": result.extracted_text,
             "summary": result.summary,
             "filename": "DocSupportTool.docx",
         }
@@ -84,14 +83,13 @@ def generate():
 def download():
     cid = uuid.uuid4().hex[:8]
     payload = request.get_json(silent=True) or request.form
-    extracted_text = (payload.get("extracted_text") or "").strip()
     summary = (payload.get("summary") or "").strip()
 
-    if not extracted_text and not summary:
+    if not summary:
         return jsonify({"error": "There is no content to download."}), 400
 
     data = doc_service.build_docx(
-        extracted_text, summary, correlation_id=cid
+        summary, correlation_id=cid
     )
     logger.info("Document download served cid=%s size_bytes=%d", cid, len(data))
     return send_file(
@@ -109,4 +107,4 @@ def payload_too_large(_error):
 
 if __name__ == "__main__":
     logger.info("Server start host=%s port=%s", config.HOST, config.PORT)
-    app.run(host=config.HOST, port=config.PORT, debug=False)
+    app.run(host=config.HOST, port=config.PORT, debug=config.TESTING)
