@@ -18,7 +18,7 @@ app.config["MAX_CONTENT_LENGTH"] = config.MAX_SIZE
 
 @app.get("/")
 def index():
-    return render_template("index.html", testing=config.TESTING)
+    return render_template("index.html", testing=config.TESTING, default_pdf_focus=config.DEFAULT_PDF_FOCUS, default_speech_focus=config.DEFAULT_SPEECH_FOCUS)
 
 
 @app.get("/health")

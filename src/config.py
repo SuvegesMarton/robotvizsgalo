@@ -11,10 +11,15 @@ import os
 
 from dotenv import load_dotenv
 
+
+# --- Default prompts --------------------------------------------------------
+DEFAULT_PDF_FOCUS = "Foglald ossze a legfontosabb megallapitasokat, donteseket es kritikus adatokat."
+DEFAULT_SPEECH_FOCUS = "Foglald ossze a legfontosabb megallapitasokat, donteseket es kritikus adatokat vagy meroszamokat."
+
+# --- Environment ------------------------------------------------------------
 # Repo root is the parent of the src/ directory this file lives in.
 _SRC_DIR = os.path.dirname(os.path.abspath(__file__))
 _ROOT_DIR = os.path.dirname(_SRC_DIR)
-
 # Load .env from the repository root (does not override existing env vars).
 load_dotenv(os.path.join(_ROOT_DIR, ".env"))
 
@@ -32,6 +37,7 @@ MAX_SIZE = 25 * 1024 * 1024  # 25 MB per file
 # --- Testing ----------------------------------------------------------------
 TESTING = True
 
+# --- Logging ----------------------------------------------------------------
 LOG_DIR = os.path.join(_ROOT_DIR, "logs")
 LOG_FILE = os.path.join(LOG_DIR, "app.log")
 LOG_MAX_BYTES = 1 * 1024 * 1024  # 1 MB per file
