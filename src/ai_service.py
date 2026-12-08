@@ -102,6 +102,7 @@ class AIAPIError(AIServiceError):
 @dataclass
 class AIResult:
     summary: str
+    transcript: str = ""
 
 
 # ---------------------------------------------------------------------------
@@ -301,5 +302,101 @@ def _is_timeout(exc: BaseException | None) -> bool:
 def _sleep_backoff(attempt: int) -> None:
     delay = _BASE_BACKOFF_SECONDS * (_BACKOFF_MULTIPLIER ** (attempt - 1))
     time.sleep(delay)
+
+
+def transcribe_and_summarize_speech(
+    audio_data: bytes,
+    focus: str,
+    *,
+    correlation_id: str | None = None,
+) -> AIResult:
+    """Transcribe audio and generate a Hungarian summary from the transcript.
+
+    ``audio_data`` is raw audio bytes (WebM/Opus). ``focus`` is the user's
+    summary focus prompt. ``correlation_id`` is an optional short id used
+    only for correlating log lines for a single request.
+
+    Returns an :class:`AIResult`. Raises a subclass of :class:`AIServiceError`
+    on failure.
+    """
+    _validate_speech_inputs(audio_data, focus)
+
+    if getattr(config, "TESTING", False):
+        return AIResult(summary="Speech summary comes here (now in testing mode).", transcript="Test transcript")
+
+    api_key = getattr(config, "GEMINI_API_KEY", None)
+    if not api_key:
+        raise AIConfigurationError(
+            "Gemini API key is missing. Set GEMINI_API_KEY in your .env file."
+        )
+
+    model = getattr(config, "GEMINI_MODEL", "gemini-2.5-flash")
+    cid = correlation_id or "-"
+    focus_text = focus.strip()
+
+    client = _create_client(api_key)
+
+    # Step 1: Transcribe audio
+    transcript = _call_model(
+        client,
+        model,
+        _build_transcription_contents(audio_data),
+        cid=cid,
+        stage="transcription",
+    )
+
+    # Step 2: Summarize transcript
+    summary = _call_model(
+        client,
+        model,
+        _build_summary_from_transcript_contents(transcript, focus_text),
+        cid=cid,
+        stage="summary",
+    )
+
+    return AIResult(summary=summary, transcript=transcript)
+
+
+def _validate_speech_inputs(audio_data: bytes, focus: str) -> None:
+    if not audio_data:
+        raise AIConfigurationError("No audio data supplied to the AI service.")
+    if not focus or not focus.strip():
+        raise AIConfigurationError("Summary focus must be a non-empty string.")
+
+
+def _build_transcription_contents(audio_data: bytes) -> list[types.Content]:
+    return [
+        types.Content(
+            role="user",
+            parts=[
+                types.Part.from_text(
+                    text=(
+                        "Transcribe the attached audio file into plain text. "
+                        "Preserve the original language. Return only the transcript."
+                    )
+                ),
+                types.Part.from_bytes(
+                    data=audio_data,
+                    mime_type="audio/webm",
+                    media_resolution=_MEDIA_RESOLUTION,
+                ),
+            ],
+        )
+    ]
+
+
+def _build_summary_from_transcript_contents(
+    transcript: str, focus_text: str
+) -> list[types.Content]:
+    return [
+        types.Content(
+            role="user",
+            parts=[
+                types.Part.from_text(text=_SUMMARY_ONLY_INSTRUCTION),
+                types.Part.from_text(text=f"Transcript: {transcript}"),
+                types.Part.from_text(text=f"Summary focus: {focus_text}"),
+            ],
+        )
+    ]
 
 

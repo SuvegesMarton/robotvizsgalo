@@ -172,6 +172,16 @@ body {
   background: var(--primary-dark);
 }
 
+.btn-secondary {
+  background: var(--surface);
+  color: var(--text);
+  border: 1px solid var(--border);
+}
+
+.btn-secondary:hover {
+  background: var(--bg);
+}
+
 .btn:disabled {
   background: #a9b4c6;
   cursor: not-allowed;
@@ -253,23 +263,19 @@ body {
   background: #a9b4c6;
 }
 
-#transcript-toggle-wrap {
+#transcript-section .field-label {
   cursor: pointer;
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  font-weight: 600;
-  font-size: 0.92rem;
-  color: var(--primary);
-  margin-bottom: 10px;
 }
 
-#transcript-toggle-wrap .triangle {
+#transcript-section .field-label .triangle {
   display: inline-block;
   transition: transform 0.2s ease;
 }
 
-#transcript-toggle-wrap[aria-expanded="true"] .triangle {
+#transcript-section .field-label[aria-expanded="true"] .triangle {
   transform: rotate(90deg);
 }
 
@@ -283,9 +289,16 @@ body {
   }
 }
 
-#generate-btn { margin-top: 8px; }
-#transcribe-btn { margin-top: 8px; }
-#download-btn { margin: 40px auto 0; display: block; }
+#generate-btn,
+#transcribe-btn {
+  margin-top: 8px;
+  width: 100%;
+}
+
+#download-btn {
+  margin: 40px auto 0;
+  display: block;
+}
 
 .loading[hidden],
 .results[hidden],

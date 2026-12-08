@@ -66,7 +66,7 @@ Three routes:
 
 1. `GET /` — serves `templates/index.html`.
 2. `POST /generate` — accepts the uploaded PDF + focus prompt, validates input,
-   calls `ai_service`, then `doc_service`, and streams back the `.docx`.
+   calls `ai_service`
 3. `GET /health` — lightweight readiness probe used by `startup.ps1`.
 
 Behavior:

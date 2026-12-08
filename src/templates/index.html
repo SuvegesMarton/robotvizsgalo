@@ -96,7 +96,7 @@
           class="textarea"
           rows="3"
           placeholder="e.g. Extract the main decisions and action items."
-        ></textarea>
+        >Foglald össze a legfontosabb megállapításokat, döntéseket és kritikus adatokat vagy mérőszámokat.</textarea>
       </section>
 
       <div class="mic-controls">
@@ -109,20 +109,26 @@
         <span id="mic-status" class="mic-status">No audio recorded</span>
       </div>
 
+      {% if testing %}
+      <section class="field">
+        <label for="audio-input" class="field-label">Or upload audio file</label>
+        <input type="file" id="audio-input" name="audio" accept="audio/webm,audio/ogg,audio/*" hidden />
+        <button type="button" id="audio-browse-btn" class="btn btn-secondary">Browse audio file</button>
+        <span id="audio-file-name" class="file-meta" hidden></span>
+      </section>
+      {% endif %}
+
       <p id="speech-error-message" class="error-message" role="alert" hidden></p>
 
       <button type="button" id="transcribe-btn" class="btn btn-primary">
-        Transcribe &amp; summarize
+        Process speech
       </button>
 
-      <div class="field" id="transcript-toggle-wrap" hidden>
-        <label class="field-label">
+      <section id="transcript-section">
+        <label for="transcript-text" class="field-label" aria-expanded="false">
           Transcript <span class="triangle" aria-hidden="true">▸</span>
         </label>
-      </div>
-      <section class="field" id="transcript-section" hidden>
-        <label class="field-label">Transcript</label>
-        <textarea id="transcript-text" class="textarea" rows="4"></textarea>
+        <textarea id="transcript-text" class="textarea" rows="4" hidden></textarea>
       </section>
 
       <section class="field" id="speech-summary-section" hidden>

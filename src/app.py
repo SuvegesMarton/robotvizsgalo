@@ -18,7 +18,7 @@ app.config["MAX_CONTENT_LENGTH"] = config.MAX_SIZE
 
 @app.get("/")
 def index():
-    return render_template("index.html")
+    return render_template("index.html", testing=config.TESTING)
 
 
 @app.get("/health")
@@ -26,8 +26,8 @@ def health():
     return jsonify({"status": "ok"})
 
 
-@app.post("/generate")
-def generate():
+@app.post("/process-pdf")
+def process_pdf():
     cid = uuid.uuid4().hex[:8]
     pdfs = request.files.getlist("pdf")
     focus = (request.form.get("focus") or "").strip()
@@ -79,17 +79,64 @@ def generate():
     )
 
 
+@app.post("/process-speech")
+def process_speech():
+    cid = uuid.uuid4().hex[:8]
+    audio_file = request.files.get("audio")
+    focus = (request.form.get("focus") or "").strip()
+
+    if not audio_file or not audio_file.filename:
+        return jsonify({"error": "Please upload an audio file."}), 400
+
+    if not focus:
+        return jsonify({"error": "Please enter a summary focus."}), 400
+
+    audio_data = audio_file.read()
+    if not audio_data:
+        logger.warning("Speech upload validation failure cid=%s reason=empty", cid)
+        return jsonify({"error": "The uploaded audio file is empty."}), 400
+
+    logger.info(
+        "Speech upload received cid=%s filename=%s size_bytes=%d content_type=%s",
+        cid,
+        audio_file.filename,
+        len(audio_data),
+        audio_file.mimetype,
+    )
+
+    try:
+        result = ai_service.transcribe_and_summarize_speech(audio_data, focus, correlation_id=cid)
+    except ai_service.AIConfigurationError as exc:
+        logger.error("AI service misconfigured cid=%s error_type=%s", cid, type(exc).__name__)
+        return jsonify({"error": str(exc)}), 500
+    except ai_service.AITimeoutError as exc:
+        return jsonify({"error": str(exc)}), 504
+    except ai_service.AIServiceError as exc:
+        logger.error(
+            "AI service failure cid=%s error_type=%s", cid, type(exc).__name__, exc_info=True
+        )
+        return jsonify({"error": str(exc)}), 502
+
+    return jsonify(
+        {
+            "transcript": result.transcript,
+            "summary": result.summary,
+        }
+    )
+
+
 @app.post("/download")
 def download():
     cid = uuid.uuid4().hex[:8]
     payload = request.get_json(silent=True) or request.form
     summary = (payload.get("summary") or "").strip()
+    speech_summary = (payload.get("speech_summary") or "").strip()
 
-    if not summary:
+    if not summary and not speech_summary:
         return jsonify({"error": "There is no content to download."}), 400
 
     data = doc_service.build_docx(
-        summary, correlation_id=cid
+        summary, speech_summary=speech_summary, correlation_id=cid
     )
     logger.info("Document download served cid=%s size_bytes=%d", cid, len(data))
     return send_file(

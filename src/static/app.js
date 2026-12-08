@@ -17,6 +17,9 @@ const downloadBtn = document.getElementById("download-btn");
 const micRecordBtn = document.getElementById("mic-record-btn");
 const micStopBtn = document.getElementById("mic-stop-btn");
 const micStatus = document.getElementById("mic-status");
+const audioInput = document.getElementById("audio-input");
+const audioBrowseBtn = document.getElementById("audio-browse-btn");
+const audioFileName = document.getElementById("audio-file-name");
 const transcribeBtn = document.getElementById("transcribe-btn");
 const transcriptText = document.getElementById("transcript-text");
 const speechSummaryText = document.getElementById("speech-summary-text");
@@ -24,32 +27,27 @@ const speechFocusInput = document.getElementById("speech-focus-input");
 const speechErrorMessage = document.getElementById("speech-error-message");
 const transcriptSection = document.getElementById("transcript-section");
 const speechSummarySection = document.getElementById("speech-summary-section");
-const transcriptToggleWrap = document.getElementById("transcript-toggle-wrap");
+const transcriptLabel = transcriptSection?.querySelector(".field-label");
 
 let selectedFiles = [];
 
 let mediaRecorder = null;
 let audioChunks = [];
 let recordedBlob = null;
+let uploadedAudioBlob = null;
 
-function showError(message) {
-  errorMessage.textContent = message;
-  errorMessage.hidden = false;
+function hasAudioUpload() {
+  return !!(audioInput && audioBrowseBtn);
 }
 
-function clearError() {
-  errorMessage.hidden = true;
-  errorMessage.textContent = "";
+function showError(target, message) {
+  target.textContent = message;
+  target.hidden = false;
 }
 
-function showSpeechError(message) {
-  speechErrorMessage.textContent = message;
-  speechErrorMessage.hidden = false;
-}
-
-function clearSpeechError() {
-  speechErrorMessage.hidden = true;
-  speechErrorMessage.textContent = "";
+function clearError(target) {
+  target.hidden = true;
+  target.textContent = "";
 }
 
 function formatSize(bytes) {
@@ -59,7 +57,7 @@ function formatSize(bytes) {
 }
 
 function updateFileList() {
-  clearError();
+  clearError(errorMessage);
 
   if (selectedFiles.length === 0) {
     fileMeta.hidden = true;
@@ -79,15 +77,15 @@ function updateFileList() {
 function validateFiles(files) {
   for (const file of files) {
     if (!file.name.toLowerCase().endsWith(".pdf")) {
-      showError("Only .pdf files are supported.");
+      showError(errorMessage, "Only .pdf files are supported.");
       return false;
     }
     if (file.size === 0) {
-      showError("One of the selected files is empty.");
+      showError(errorMessage, "One of the selected files is empty.");
       return false;
     }
     if (file.size > MAX_SIZE) {
-      showError("One or more files are too large (max 25 MB each).");
+      showError(errorMessage, "One or more files are too large (max 25 MB each).");
       return false;
     }
   }
@@ -136,26 +134,57 @@ dropZone.addEventListener("drop", (event) => {
 function updateMicState(recording) {
   micRecordBtn.disabled = recording;
   micStopBtn.disabled = !recording;
-  transcribeBtn.disabled = !recordedBlob || recording;
+  const hasAudio = recordedBlob || uploadedAudioBlob;
+  transcribeBtn.disabled = !hasAudio || recording;
   if (recording) {
     micStatus.textContent = "Recording…";
     micStatus.classList.add("recording");
   } else {
-    micStatus.textContent = recordedBlob
-      ? `${formatSize(recordedBlob.size)} recorded`
+    const blob = recordedBlob || uploadedAudioBlob;
+    micStatus.textContent = blob
+      ? `${formatSize(blob.size)} ready`
       : "No audio recorded";
     micStatus.classList.remove("recording");
   }
 }
 
+if (hasAudioUpload()) {
+  audioBrowseBtn.addEventListener("click", () => audioInput.click());
+
+  audioInput.addEventListener("change", () => {
+    clearError(speechErrorMessage);
+    const file = audioInput.files[0];
+    if (!file) return;
+
+    if (!file.type.startsWith("audio/")) {
+      showError(speechErrorMessage, "Please select an audio file.");
+      audioInput.value = "";
+      return;
+    }
+
+    if (file.size > MAX_SIZE) {
+      showError(speechErrorMessage, "Audio file too large (max 25 MB).");
+      audioInput.value = "";
+      return;
+    }
+
+    uploadedAudioBlob = file;
+    recordedBlob = null; // Clear recorded audio when file is uploaded
+    audioFileName.textContent = `${file.name} (${formatSize(file.size)})`;
+    audioFileName.hidden = false;
+    updateMicState(false);
+    audioInput.value = "";
+  });
+}
+
 micRecordBtn.addEventListener("click", async () => {
-  clearSpeechError();
+  clearError(speechErrorMessage);
   if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
-    showSpeechError("Your browser does not support microphone recording.");
+    showError(speechErrorMessage, "Your browser does not support microphone recording.");
     return;
   }
   if (!window.MediaRecorder) {
-    showSpeechError("Your browser does not support audio recording.");
+    showError(speechErrorMessage, "Your browser does not support audio recording.");
     return;
   }
   try {
@@ -173,14 +202,14 @@ micRecordBtn.addEventListener("click", async () => {
       updateMicState(false);
     };
     mediaRecorder.onerror = () => {
-      showSpeechError("Recording failed.");
+      showError(speechErrorMessage, "Recording failed.");
       stream.getTracks().forEach((track) => track.stop());
       updateMicState(false);
     };
     mediaRecorder.start();
     updateMicState(true);
   } catch (error) {
-    showSpeechError("Could not access the microphone. Please allow microphone access.");
+    showError(speechErrorMessage, "Could not access the microphone. Please allow microphone access.");
   }
 });
 
@@ -191,16 +220,17 @@ micStopBtn.addEventListener("click", () => {
 });
 
 transcribeBtn.addEventListener("click", async () => {
-  clearSpeechError();
+  clearError(speechErrorMessage);
 
-  if (!recordedBlob) {
-    showSpeechError("Please record audio first.");
+  const audioBlob = recordedBlob || uploadedAudioBlob;
+  if (!audioBlob) {
+    showError(speechErrorMessage, "Please record audio or upload an audio file first.");
     return;
   }
 
   const focus = speechFocusInput.value.trim();
   if (!focus) {
-    showSpeechError("Please enter a summary focus.");
+    showError(speechErrorMessage, "Please enter a summary focus.");
     return;
   }
 
@@ -211,10 +241,10 @@ transcribeBtn.addEventListener("click", async () => {
 
   try {
     const data = new FormData();
-    data.append("audio", recordedBlob, "speech.webm");
+    data.append("audio", audioBlob, recordedBlob ? "speech.webm" : "uploaded.webm");
     data.append("focus", focus);
 
-    const response = await fetch("/transcribe-speech", {
+    const response = await fetch("/process-speech", {
       method: "POST",
       body: data,
     });
@@ -232,36 +262,33 @@ transcribeBtn.addEventListener("click", async () => {
 
     transcriptText.value = payload.transcript || "";
     speechSummaryText.value = payload.summary || "";
-    transcriptToggleWrap.hidden = false;
-    transcriptSection.hidden = false;
     speechSummarySection.hidden = false;
-    transcriptToggleWrap.setAttribute("aria-expanded", "true");
   } catch (error) {
-    showSpeechError(error.message || "Failed to transcribe speech.");
+    showError(speechErrorMessage, error.message || "Failed to transcribe speech.");
   } finally {
     setLoading(false);
     transcribeBtn.disabled = false;
   }
 });
 
-transcriptToggleWrap.addEventListener("click", () => {
-  const expanded = transcriptToggleWrap.getAttribute("aria-expanded") === "true";
-  transcriptToggleWrap.setAttribute("aria-expanded", String(!expanded));
-  transcriptSection.hidden = expanded;
+transcriptLabel?.addEventListener("click", () => {
+  const expanded = transcriptLabel.getAttribute("aria-expanded") === "true";
+  transcriptLabel.setAttribute("aria-expanded", String(!expanded));
+  transcriptText.hidden = expanded;
 });
 
 form.addEventListener("submit", async (event) => {
   event.preventDefault();
-  clearError();
+  clearError(errorMessage);
 
   if (selectedFiles.length === 0) {
-    showError("Please upload at least one PDF file.");
+    showError(errorMessage, "Please upload at least one PDF file.");
     return;
   }
 
   const focus = focusInput.value.trim();
   if (!focus) {
-    showError("Please enter a summary focus.");
+    showError(errorMessage, "Please enter a summary focus.");
     return;
   }
 
@@ -273,7 +300,7 @@ form.addEventListener("submit", async (event) => {
   results.hidden = true;
 
   try {
-    const response = await fetch("/generate", {
+    const response = await fetch("/process-pdf", {
       method: "POST",
       body: data,
     });
@@ -293,7 +320,7 @@ form.addEventListener("submit", async (event) => {
     results.hidden = false;
     results.scrollIntoView({ behavior: "smooth", block: "start" });
   } catch (error) {
-    showError(error.message || "Failed to process the document.");
+    showError(errorMessage, error.message || "Failed to process the document.");
   } finally {
     setLoading(false);
   }
@@ -314,11 +341,11 @@ downloadBtn.addEventListener("click", async () => {
   const summary = summaryText.value;
   const speechSummary = speechSummaryText.value;
   if (!summary.trim() && !speechSummary.trim()) {
-    showError("There is nothing to download yet.");
+    showError(errorMessage, "There is nothing to download yet.");
     return;
   }
 
-  clearError();
+  clearError(errorMessage);
   const originalLabel = downloadBtn.textContent;
   downloadBtn.disabled = true;
   downloadBtn.textContent = "Preparing…";
@@ -351,7 +378,7 @@ downloadBtn.addEventListener("click", async () => {
     document.body.removeChild(link);
     URL.revokeObjectURL(url);
   } catch (error) {
-    showError(error.message || "Failed to download the document.");
+    showError(errorMessage, error.message || "Failed to download the document.");
   } finally {
     downloadBtn.disabled = false;
     downloadBtn.textContent = originalLabel;

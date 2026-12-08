@@ -21,6 +21,7 @@ _DEFAULT_FILENAME = "DocSupportTool.docx"
 def build_docx(
     summary: str,
     *,
+    speech_summary: str = "",
     filename: str = _DEFAULT_FILENAME,
     correlation_id: str | None = None,
 ) -> bytes:
@@ -30,8 +31,13 @@ def build_docx(
 
     document = Document()
 
-    document.add_heading("Summary", level=1)
-    _add_body(document, summary)
+    if summary:
+        document.add_heading("Summary", level=1)
+        _add_body(document, summary)
+
+    if speech_summary:
+        document.add_heading("Speech Summary", level=1)
+        _add_body(document, speech_summary)
 
     buffer = BytesIO()
     document.save(buffer)
