@@ -59,7 +59,9 @@ def process_pdf():
         return jsonify({"error": "Please enter a summary focus."}), 400
 
     try:
-        result = ai_service.extract_and_summarize(loaded, focus, correlation_id=cid)
+        result = ai_service.summarize_pdfs(loaded, focus, correlation_id=cid)
+    except ai_service.AIInputError as exc:
+        return jsonify({"error": str(exc)}), 400
     except ai_service.AIConfigurationError as exc:
         logger.error("AI service misconfigured cid=%s error_type=%s", cid, type(exc).__name__)
         return jsonify({"error": str(exc)}), 500
@@ -106,6 +108,8 @@ def process_speech():
 
     try:
         result = ai_service.transcribe_and_summarize_speech(audio_data, focus, correlation_id=cid)
+    except ai_service.AIInputError as exc:
+        return jsonify({"error": str(exc)}), 400
     except ai_service.AIConfigurationError as exc:
         logger.error("AI service misconfigured cid=%s error_type=%s", cid, type(exc).__name__)
         return jsonify({"error": str(exc)}), 500
