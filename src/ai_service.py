@@ -159,6 +159,7 @@ def transcribe_and_summarize_speech(
     audio_data: bytes,
     focus: str,
     *,
+    mime_type: str = "audio/webm",
     correlation_id: str | None = None,
 ) -> AIResult:
     """Transcribe audio and generate a Hungarian summary from the transcript.
@@ -191,7 +192,7 @@ def transcribe_and_summarize_speech(
     transcript = _call_model(
         client,
         model,
-        _build_transcription_contents(audio_data),
+        _build_transcription_contents(audio_data, mime_type),
         cid=cid,
         stage="transcription",
     )
@@ -374,7 +375,7 @@ def _sleep_backoff(attempt: int) -> None:
 
 
 
-def _build_transcription_contents(audio_data: bytes) -> list[types.Content]:
+def _build_transcription_contents(audio_data: bytes, mime_type: str = "audio/webm") -> list[types.Content]:
     return [
         types.Content(
             role="user",
@@ -387,7 +388,7 @@ def _build_transcription_contents(audio_data: bytes) -> list[types.Content]:
                 ),
                 types.Part.from_bytes(
                     data=audio_data,
-                    mime_type="audio/webm",
+                    mime_type=mime_type,
                     media_resolution=_MEDIA_RESOLUTION,
                 ),
             ],

@@ -107,7 +107,7 @@ def process_speech():
     )
 
     try:
-        result = ai_service.transcribe_and_summarize_speech(audio_data, focus, correlation_id=cid)
+        result = ai_service.transcribe_and_summarize_speech(audio_data, focus, mime_type=audio_file.mimetype or "audio/webm", correlation_id=cid)
     except ai_service.AIInputError as exc:
         return jsonify({"error": str(exc)}), 400
     except ai_service.AIConfigurationError as exc:
