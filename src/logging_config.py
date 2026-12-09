@@ -49,4 +49,7 @@ def setup_logging() -> None:
         # If the log file cannot be created, keep console logging only.
         root.warning("Could not create log file at %s", config.LOG_FILE)
 
+    logging.getLogger("werkzeug").setLevel(logging.WARNING)
+    logging.getLogger("werkzeug").propagate = False
+
     _configured = True

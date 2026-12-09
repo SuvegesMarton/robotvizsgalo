@@ -39,41 +39,35 @@ _PDF_MIME_TYPE = "application/pdf"
 
 _MEDIA_RESOLUTION = types.MediaResolution.MEDIA_RESOLUTION_MEDIUM
 _GENERATION_CONFIG = types.GenerateContentConfig(
-    temperature=0.2,
-    max_output_tokens=2500,
-    thinking_config=types.ThinkingConfig(thinking_level=types.ThinkingLevel.LOW),
+    temperature=0.15,
+    thinking_config=types.ThinkingConfig(thinking_budget=512, include_thoughts=False),
     media_resolution=_MEDIA_RESOLUTION,
 )
 
-_SUMMARY_ONLY_INSTRUCTION = (
-    "You are a precision document analyst. Read the attached Hungarian PDF and "
-    "produce a dense, strictly factual Hungarian summary tailored exclusively to "
-    "the user's focus.\n\n"
-    "CONTENT & ACCURACY RULES:\n"
-    "- Relevance filter: Extract ONLY facts directly relevant to the user's "
-    "focus. Completely ignore unrelated sections, legal boilerplate, and empty "
-    "form fields (such as rows containing only \"/\" or \".......\").\n"
-    "- Visual & form parsing: Pay close attention to typography and markings. "
-    "For binary choices (such as \"igen / nem\"), inspect font weight/markings "
-    "and state ONLY the selected option—never output \"igen / nem\".\n"
-    "- High-signal precision: Preserve exact names, institutions, ID/reference "
-    "numbers, dates, durations, frequencies, measurements, scores, diagnoses, "
-    "conditions, obligations, and short verbatim quotes where exact wording "
-    "matters.\n"
-    "- Cross-page synthesis: Merge scattered facts across pages in a logical "
-    "order (chronological or thematic). Distinguish prior history from current "
-    "findings, and prioritize final decisions or recommendations.\n"
-    "- Zero extrapolation: Rely strictly on the document. If no information "
-    "matches the user's focus, output only: \"A dokumentum nem tartalmaz a "
-    "fókuszhoz kapcsolódó információt.\"\n\n"
-    "OUTPUT & TOKEN-EFFICIENCY RULES:\n"
-    "- Write in tight, information-dense Hungarian using compact phrasing. "
-    "Eliminate filler words, redundant subject repetition, and meta-framing "
-    "(never start with \"A dokumentum alapján...\", \"Az irat szerint...\", or "
-    "\"Összefoglalva...\").\n"
-    "- Output plain text only: no Markdown, no asterisks, no bullet points, no "
-    "headings, and no line breaks. Return a single, tightly packed paragraph "
-    "containing only the extracted facts."
+_SUMMARY_ONLY_INSTRUCTION = """Precíziós dokumentumelemző vagy, aki magyar nyelvű pedagógiai, gyógypedagógiai és hivatalos iratok feldolgozására szakosodott. Olvasd el a csatolt magyar nyelvű PDF-et, és készíts szigorúan tényszerű, nyelvtanilag hibátlan összefoglalót kizárólag a felhasználói fókusz alapján.
+
+PRIORITÁSI SZABÁLY:
+- A felhasználói fókusz egyedi utasításai (beleértve a mondatszámra vonatkozó korlátokat és a tiltásokat, például a személyes vagy intézményi adatok mellőzését) MINDIG felülírják az általános megőrzési szabályokat.
+
+TARTALMI ÉS PONTOSSÁGI SZABÁLYOK:
+- Relevanciaszűrés: Kizárólag a fókuszhoz közvetlenül kapcsolódó tényeket emeld ki. Hagyd figyelmen kívül az irreleváns részeket, a jogi sablonszövegeket és az üres űrlapmezőket (pl. "/", ".......").
+- Vizuális és űrlapelemzés: Figyelj a tipográfiára és a jelölésekre. Bináris választásoknál (pl. "igen / nem") vizsgáld meg a kiemelést vagy jelölést, és kizárólag a kiválasztott opciót írd le.
+- Szövegtisztítás és helyesírás: A szövegkörnyezet alapján javítsd a forrásdokumentumban előforduló nyilvánvaló elgépeléseket, kézírás- vagy karakterfelismerési (OCR) hibákat (pl. hibás szótövek, szétesett szavak, értelmetlen kifejezések).
+- Tényszerű pontosság: Őrizd meg a pontos mérőszámokat, pontszámokat, diagnózisokat, gyakoriságokat, időtartamokat és kulcsfontosságú szakmai megállapításokat – kivéve, ha a felhasználói fókusz ezek mellőzését kéri.
+- Oldalak közötti szintézis: A több oldalon elszórt információkat fűzd össze logikus (időrendi vagy tematikus) sorrendbe, elkülönítve az előzményeket a jelenlegi állapottól.
+- Nulla kitaláció: Szigorúan csak a dokumentumban szereplő adatokra támaszkodj. Ha az irat nem tartalmaz a fókuszhoz kapcsolódó információt, kizárólag ezt írd ki: "A dokumentum nem tartalmaz a fókuszhoz kapcsolódó információt."
+
+STÍLUS ÉS FORMÁTUM SZABÁLYOK:
+- Írj természetes, gördülékeny, kifogástalan helyesírású és pontos ragozású magyar nyelven, mintha egy tapasztalt szakember fogalmazna szakvéleményt.
+- Kerüld a mechanikus, felsorolásszerű mondatkezdéseket (ne erőltesd minden szempont nevét merev mondatkezdésként, mint például "Nagymozgása során...", "Finommotorikáját tekintve...").
+- Mellőzd a keretező bevezetőket (soha ne kezdd úgy, hogy "A dokumentum alapján...", "Az irat szerint..." vagy "Összefoglalva...").
+- Kizárólag egyszerű szöveget (plain text) adj vissza: ne használj Markdown formázást, csillagokat, felsorolásjeleket, címsorokat vagy sortöréseket. Egyetlen összefüggő bekezdést írj."""
+
+_SPEECH_INSTRUCTION = (
+    "Transcribe the attached audio file into plain text, preserving the "
+    "original language. Then produce a dense Hungarian summary of that "
+    "transcript tailored to the user's focus. Return BOTH in this exact "
+    "format:\nTRANSCRIPT:\n<transcript>\n---SUMMARY---\n<summary>"
 )
 
 
@@ -188,24 +182,15 @@ def transcribe_and_summarize_speech(
 
     client = _create_client(api_key)
 
-    # Step 1: Transcribe audio
-    transcript = _call_model(
+    response_text = _call_model(
         client,
         model,
-        _build_transcription_contents(audio_data, mime_type),
+        _build_speech_contents(audio_data, focus_text, mime_type),
         cid=cid,
-        stage="transcription",
+        stage="speech",
     )
 
-    # Step 2: Summarize transcript
-    summary = _call_model(
-        client,
-        model,
-        _build_summary_from_transcript_contents(transcript, focus_text),
-        cid=cid,
-        stage="summary",
-    )
-
+    transcript, summary = _split_transcript_and_summary(response_text)
     return AIResult(summary=summary, transcript=transcript)
 
 
@@ -394,6 +379,32 @@ def _build_transcription_contents(audio_data: bytes, mime_type: str = "audio/web
             ],
         )
     ]
+
+
+def _build_speech_contents(audio_data: bytes, focus_text: str, mime_type: str = "audio/webm") -> list[types.Content]:
+    return [
+        types.Content(
+            role="user",
+            parts=[
+                types.Part.from_text(text=_SPEECH_INSTRUCTION),
+                types.Part.from_text(text=f"Summary focus: {focus_text}"),
+                types.Part.from_bytes(
+                    data=audio_data,
+                    mime_type=mime_type,
+                    media_resolution=_MEDIA_RESOLUTION,
+                ),
+            ],
+        )
+    ]
+
+
+def _split_transcript_and_summary(text: str) -> tuple[str, str]:
+    if "---SUMMARY---" in text:
+        transcript_part, summary_part = text.split("---SUMMARY---", 1)
+        transcript = transcript_part.replace("TRANSCRIPT:", "", 1).strip()
+        summary = summary_part.strip()
+        return transcript, summary
+    return "", text.strip()
 
 
 def _build_summary_from_transcript_contents(
